@@ -6,10 +6,10 @@ const app = express();
 app.use(express.json());
 
 const MERCHANT_PUBLIC_KEY =
-  process.env.MERCHANT_PUBLIC_KEY || "0oa70WuefiddqLjqlTlp";
+  process.env.MERCHANT_PUBLIC_KEY || "0oa70WuefiddqLjqlTlpp";
 
 const MERCHANT_PRIVATE_KEY =
-  process.env.MERCHANT_PRIVATE_KEY || "m2vQxqNixqrEDcQ2heVr";
+  process.env.MERCHANT_PRIVATE_KEY || "m2vQxqNixqrEDcQ2heVrr";
 
 const PBKDF2_ITERATIONS = 100_000;
 const KEY_LENGTH = 32;
