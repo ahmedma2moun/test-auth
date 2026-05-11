@@ -65,7 +65,7 @@ app.post("/merchant/auth", (req, res) => {
   const uuid = crypto.randomUUID();
   const timestamp = new Date().toISOString();
 
-  const language = req.body?.language || "en";
+  const language = req.query.lang || req.body?.language || "en";
   const paymentElementId = req.body?.paymentElementId || "pay-button";
 
   const plaintext =
