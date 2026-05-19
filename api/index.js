@@ -116,4 +116,103 @@ app.get("/mobile/operator-return", (req, res) => {
   );
 });
 
+// Operator-submit bridge page for the tpay mobile SDK.
+//
+// Replaces the SDK-internal 127.0.0.1 loopback HTTP server that previously
+// hosted the auto-submitting form. The SDK now opens
+//   https://sdk.tpay.me/mobile/operator-submit#p=<base64url-json>
+// in ASWebAuthenticationSession / Chrome Custom Tabs. The URL FRAGMENT is
+// never sent to this server (RFC 3986) — it exists only inside the browser
+// process. This page decodes the payload, builds an HTML form, and auto-
+// submits it to the operator.
+//
+// User-visible URL bar is "sdk.tpay.me/mobile/operator-submit" instead of
+// "127.0.0.1:<random-port>" — same security envelope as the loopback page,
+// minus residual-risk B4 (loopback readable by other apps on the device).
+//
+// Note: this page accepts any http(s) submission URL by design. The trust
+// boundary is the /start backend response (which is the source of the
+// submissionUrl) — not this page. If a future threat model wants to close
+// the "open form-submitter" risk under sdk.tpay.me, swap in a signed
+// payload or a backend-issued allowlist.
+//
+// Eventually deployed at https://sdk.tpay.me/mobile/operator-submit — this
+// Vercel route is the staging stand-in while that production page is built.
+app.get("/mobile/operator-submit", (req, res) => {
+  res.set("Content-Type", "text/html; charset=utf-8");
+  res.set("Cache-Control", "no-store");
+  res.send(
+`<!doctype html>
+<meta charset="utf-8">
+<title>Continuing to operator…</title>
+<body>
+<noscript><p>JavaScript is required to continue.</p></noscript>
+<script>
+(function () {
+  function fail(msg) {
+    document.body.textContent = msg;
+  }
+
+  // Payload lives in the fragment: #p=<base64url-json>
+  // Fragments are not sent to the server, so the operator signature / msisdn
+  // never hit our access logs.
+  var hash = location.hash.replace(/^#/, "");
+  if (!hash) { fail("Missing payload."); return; }
+
+  var params = new URLSearchParams(hash);
+  var b64 = params.get("p");
+  if (!b64) { fail("Missing payload parameter."); return; }
+
+  // base64url -> base64
+  b64 = b64.replace(/-/g, "+").replace(/_/g, "/");
+  while (b64.length % 4) { b64 += "="; }
+
+  var payload;
+  try {
+    var json = decodeURIComponent(escape(atob(b64)));
+    payload = JSON.parse(json);
+  } catch (e) {
+    fail("Malformed payload."); return;
+  }
+
+  var submissionUrl = payload && payload.submissionUrl;
+  var formFields = payload && payload.formFields;
+  if (typeof submissionUrl !== "string" || !formFields || typeof formFields !== "object") {
+    fail("Invalid payload shape."); return;
+  }
+
+  var parsed;
+  try { parsed = new URL(submissionUrl); }
+  catch (e) { fail("Invalid submission URL."); return; }
+
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    fail("Unsupported submission scheme."); return;
+  }
+
+  // Build and submit the form. Use value assignment (not innerHTML) so
+  // operator-controlled strings cannot break out of the attribute context.
+  var form = document.createElement("form");
+  form.method = "POST";
+  form.action = submissionUrl;
+  form.enctype = "application/x-www-form-urlencoded";
+
+  Object.keys(formFields).forEach(function (name) {
+    var value = formFields[name];
+    if (typeof value !== "string") return;
+    var input = document.createElement("input");
+    input.type = "hidden";
+    input.name = name;
+    input.value = value;
+    form.appendChild(input);
+  });
+
+  document.body.appendChild(form);
+  form.submit();
+})();
+</script>
+</body>
+`
+  );
+});
+
 module.exports = app;
