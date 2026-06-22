@@ -82,6 +82,27 @@ const signature = `${MERCHANT_PUBLIC_KEY}:${encryptedParams}`;
   });
 });
 
+app.post("/merchant/auth/invalid", (req, res) => {
+  const uuid = crypto.randomUUID();
+  const timestamp = new Date().toISOString();
+
+  const language = req.query.lang || req.body?.language || "en";
+  const paymentElementId = req.body?.paymentElementId || "pay-button";
+
+  const plaintext =
+    `UUID=${uuid}` +
+    `&Timestamp=${timestamp}` +
+    `&Language=${language}` +
+    `&PaymentElementId=${paymentElementId}`;
+
+const encryptedParams = encryptAesCbc(plaintext, MERCHANT_PRIVATE_KEY);
+const signature = `$"0oa70WuefiddqLjqlTlpp:${encryptedParams}`;
+
+  return res.status(200).json({
+    signature
+  });
+});
+
 app.get("/health", (req, res) => {
   res.json({
     status: "ok"
